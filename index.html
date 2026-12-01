@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vesikalık Baskı Hazırlayıcı</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #ffffff; --text: #1f2328; --muted: #6b7280;
+    --border: #d9dce1; --accent: #2563eb; --accent-text: #ffffff; --error: #c62828;
+    --canvas-bg: #e2e5ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1f2228; --text: #e6e8eb; --muted: #9aa1ab;
+      --border: #33373e; --accent: #4f8cff; --accent-text: #ffffff; --error: #ff6b6b;
+      --canvas-bg: #2a2e35;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 14px; padding: 10px 12px 12px; }
+  legend { padding: 0 4px; font-weight: 600; font-size: 13px; color: var(--muted); }
+  label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  select, input[type=number] {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+  }
+  select { width: 100%; }
+  input[type=number] { width: 72px; }
+  .radios { display: flex; gap: 6px 10px; flex-wrap: wrap; }
+  .radios label { gap: 5px; }
+  .radios label { margin: 4px 0; }
+  .btn {
+    display: block; width: 100%; font: inherit; font-weight: 600; text-align: center;
+    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); cursor: pointer; margin-bottom: 8px;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .row3 .btn { margin: 0; }
+  #fileInfo { color: var(--muted); font-size: 13px; margin: 6px 0 14px; word-break: break-all; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .preview {
+    background: var(--canvas-bg); border-radius: 10px; min-height: 420px;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #preview { max-width: 100%; max-height: 72vh; box-shadow: 0 2px 10px rgba(0,0,0,.25); background: #fff; display: none; }
+  #msg { color: var(--muted); text-align: center; max-width: 360px; }
+  #msg.error { color: var(--error); }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Vesikalık Baskı Hazırlayıcı</h1>
+  <p class="sub">5×6 cm vesikalığı seçtiğiniz kağıda yerleştirir, gerçek ölçülü PDF / JPG / PNG olarak indirir. Fotoğraf hiçbir yere yüklenmez, tarayıcınızda işlenir.</p>
+
+  <div class="layout">
+    <div class="panel">
+      <label class="btn primary" for="file" style="justify-content:center">📷 Fotoğraf Seç…</label>
+      <input type="file" id="file" accept="image/*">
+      <div id="fileInfo">Fotoğraf seçilmedi</div>
+
+      <fieldset>
+        <legend>Kağıt</legend>
+        <select id="paper"></select>
+        <div class="muted" style="margin-top:8px">Sayfa yönü</div>
+        <div class="radios">
+          <label><input type="radio" name="orient" value="auto" checked> Otomatik</label>
+          <label><input type="radio" name="orient" value="portrait"> Dikey</label>
+          <label><input type="radio" name="orient" value="landscape"> Yatay</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Seçenekler</legend>
+        <label>Adet: <input type="number" id="count" min="1" max="40" step="1" value="6"> <span id="maxInfo" class="muted"></span></label>
+        <label>Aradaki boşluk (cm): <input type="number" id="gap" min="0" max="1" step="0.1" value="0.2"></label>
+        <label><input type="checkbox" id="cutLines" checked> İnce kesim çizgisi</label>
+        <label><input type="checkbox" id="midLines"> Aralara koyu kesim çizgisi</label>
+      </fieldset>
+
+      <div class="muted" style="margin-bottom:6px">İndir:</div>
+      <div class="row3">
+        <button class="btn primary" id="dlPdf" disabled>PDF</button>
+        <button class="btn" id="dlJpg" disabled>JPG</button>
+        <button class="btn" id="dlPng" disabled>PNG</button>
+      </div>
+
+      <p class="note">Basarken ölçeği <b>%100 / Gerçek boyut</b> seçin, “Sayfaya sığdır” kapalı olsun. Yazıcıda da aynı kağıt boyutunu seçin. PDF önerilir.</p>
+    </div>
+
+    <div class="preview">
+      <canvas id="preview"></canvas>
+      <div id="msg">Önizleme için bir fotoğraf seçin</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const DPI = 300;
+  const PHOTO_CM = [5, 6];
+  const PAPERS = [
+    { id: "13x18", name: "13 x 18 cm",          cm: [13, 18] },
+    { id: "A4",    name: "A4 (21 x 29,7 cm)",   cm: [21, 29.7] },
+    { id: "A5",    name: "A5 (14,8 x 21 cm)",   cm: [14.8, 21] },
+    { id: "A6",    name: "A6 (10,5 x 14,8 cm)", cm: [10.5, 14.8] },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const cm2px = (cm) => Math.round(cm / 2.54 * DPI);
+
+  const paperSel = $("paper");
+  PAPERS.forEach((p, i) => paperSel.add(new Option(p.name, i)));
+
+  let srcImg = null;     // HTMLImageElement / ImageBitmap
+  let sheet = null;      // full-resolution canvas
+
+  // ---------- layout ----------
+  function candidates(paperCm, orient, gapPx) {
+    const s = cm2px(paperCm[0]), l = cm2px(paperCm[1]);
+    const pages = { portrait: [[s, l]], landscape: [[l, s]], auto: [[s, l], [l, s]] }[orient];
+    const pw = cm2px(PHOTO_CM[0]), ph = cm2px(PHOTO_CM[1]);
+    const out = [];
+    for (const rotate of [false, true]) {           // önce fotoğraflar dik
+      for (const [W, H] of pages) {
+        const w = rotate ? ph : pw, h = rotate ? pw : ph;
+        const cols = Math.floor((W + gapPx) / (w + gapPx));
+        const rows = Math.floor((H + gapPx) / (h + gapPx));
+        out.push({ W, H, rotate, cols, rows });
+      }
+    }
+    return out;
+  }
+  const maxCount = (paperCm, orient, gapCm) =>
+    Math.max(...candidates(paperCm, orient, cm2px(gapCm)).map(c => c.cols * c.rows));
+
+  function cropRect(img) {   // 5:6 değilse ortadan kırp
+    const w = img.width, h = img.height, t = PHOTO_CM[0] / PHOTO_CM[1];
+    if (Math.abs(w / h - t) < 0.005) return [0, 0, w, h];
+    if (w / h > t) { const nw = Math.round(h * t); return [Math.floor((w - nw) / 2), 0, nw, h]; }
+    const nh = Math.round(w / t); return [0, Math.floor((h - nh) / 2), w, nh];
+  }
+
+  function buildSheet(img, paperCm, orient, count, gapCm, cutLines, midLines) {
+    const gap = cm2px(gapCm);
+    const c = candidates(paperCm, orient, gap).find(c => c.cols * c.rows >= count);
+    if (!c) throw new Error(`Bu kağıda en fazla ${maxCount(paperCm, orient, gapCm)} adet sığıyor. Adedi veya boşluğu azaltın.`);
+
+    // tek fotoğrafı hazırla (kırp + boyutlandır + gerekirse çevir)
+    const bw = cm2px(PHOTO_CM[0]), bh = cm2px(PHOTO_CM[1]);
+    const one = document.createElement("canvas");
+    one.width = c.rotate ? bh : bw; one.height = c.rotate ? bw : bh;
+    const oc = one.getContext("2d");
+    oc.imageSmoothingQuality = "high";
+    const [sx, sy, sw, sh] = cropRect(img);
+    if (c.rotate) {   // saat yönünün tersine 90° (Python sürümüyle aynı)
+      oc.translate(0, one.height); oc.rotate(-Math.PI / 2);
+    }
+    oc.drawImage(img, sx, sy, sw, sh, 0, 0, bw, bh);
+    const pw = one.width, ph = one.height;
+
+    // en derli toplu ızgara
+    const ratio = c.W / c.H;
+    let best = null;
+    for (let gc = 1; gc <= c.cols; gc++) for (let gr = 1; gr <= c.rows; gr++) {
+      if (gc * gr < count) continue;
+      const key = [gc * gr, Math.abs((gc * pw) / (gr * ph) - ratio)];
+      if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { gc, gr, key };
+    }
+    const cols = best.gc, rows = best.gr;
+    const totalW = cols * pw + (cols - 1) * gap, totalH = rows * ph + (rows - 1) * gap;
+    const x0 = Math.floor((c.W - totalW) / 2), y0 = Math.floor((c.H - totalH) / 2);
+
+    const page = document.createElement("canvas");
+    page.width = c.W; page.height = c.H;
+    const g = page.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.W, c.H);
+
+    for (let i = 0; i < count; i++) {
+      const r = Math.floor(i / cols), col = i % cols;
+      const x = x0 + col * (pw + gap), y = y0 + r * (ph + gap);
+      g.drawImage(one, x, y);
+      if (cutLines) {
+        g.strokeStyle = "rgb(170,170,170)"; g.lineWidth = 1;
+        g.strokeRect(x - 0.5, y - 0.5, pw + 1, ph + 1);
+      }
+    }
+    if (midLines) {   // aralardan ve dış kenarlardan sayfa kenarına kadar koyu çizgi
+      g.fillStyle = "rgb(40,40,40)";
+      const lw = 2, usedRows = Math.ceil(count / cols), half = Math.floor(gap / 2);
+      const clamp = (v, max) => Math.min(Math.max(v, lw / 2), max - lw / 2);
+      for (let k = 0; k <= cols; k++) {          // k=0 sol kenar, k=cols sağ kenar
+        const mx = clamp(x0 + k * (pw + gap) - gap + half, c.W);
+        g.fillRect(mx - lw / 2, 0, lw, c.H);
+      }
+      for (let k = 0; k <= usedRows; k++) {      // k=0 üst kenar, k=usedRows alt kenar
+        const my = clamp(y0 + k * (ph + gap) - gap + half, c.H);
+        g.fillRect(0, my - lw / 2, c.W, lw);
+      }
+    }
+    return page;
+  }
+
+  // ---------- UI ----------
+  const state = () => ({
+    paper: PAPERS[+paperSel.value],
+    orient: document.querySelector("input[name=orient]:checked").value,
+    count: parseInt($("count").value, 10),
+    gap: parseFloat(String($("gap").value).replace(",", ".")),
+    cut: $("cutLines").checked,
+    mid: $("midLines").checked,
+  });
+
+  function setButtons(on) { ["dlPdf", "dlJpg", "dlPng"].forEach(id => $(id).disabled = !on); }
+  function showMsg(text, isErr) {
+    $("preview").style.display = "none";
+    const m = $("msg"); m.style.display = ""; m.textContent = text; m.className = isErr ? "error" : "";
+  }
+
+  function refresh() {
+    const s = state();
+    if (!(s.gap >= 0) || !(s.count >= 1)) return;
+    $("maxInfo").textContent = `(en fazla ${maxCount(s.paper.cm, s.orient, s.gap)})`;
+    if (!srcImg) return;
+    try {
+      sheet = buildSheet(srcImg, s.paper.cm, s.orient, s.count, s.gap, s.cut, s.mid);
+    } catch (e) {
+      sheet = null; setButtons(false); showMsg(e.message, true); return;
+    }
+    const pv = $("preview");
+    const scale = Math.min(1, 900 / Math.max(sheet.width, sheet.height));
+    pv.width = Math.round(sheet.width * scale); pv.height = Math.round(sheet.height * scale);
+    const pg = pv.getContext("2d"); pg.imageSmoothingQuality = "high";
+    pg.drawImage(sheet, 0, 0, pv.width, pv.height);
+    pv.style.display = "block"; $("msg").style.display = "none";
+    setButtons(true);
+  }
+
+  ["paper", "count", "gap", "cutLines", "midLines"].forEach(id => {
+    $(id).addEventListener("input", refresh); $(id).addEventListener("change", refresh);
+  });
+  document.querySelectorAll("input[name=orient]").forEach(r => r.addEventListener("change", refresh));
+
+  $("file").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      // createImageBitmap EXIF yönünü dikkate alır
+      srcImg = await createImageBitmap(f, { imageOrientation: "from-image" });
+    } catch {
+      srcImg = await new Promise((res, rej) => {
+        const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(f);
+      }).catch(() => null);
+    }
+    if (!srcImg) { showMsg("Fotoğraf açılamadı.", true); return; }
+    const w = srcImg.width, h = srcImg.height;
+    const note = Math.abs(w / h - 5 / 6) < 0.005 ? "" : " — oran 5:6 değil, ortadan kırpılacak";
+    $("fileInfo").textContent = `${f.name} • ${w}×${h} px${note}`;
+    refresh();
+  });
+
+  // ---------- downloads ----------
+  const toBlob = (canvas, type, q) => new Promise(r => canvas.toBlob(r, type, q));
+  function save(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const fileBase = () => "vesikalik_" + state().paper.id;
+
+  // JPEG'in JFIF başlığına 300 DPI yaz
+  function setJpegDpi(bytes) {
+    if (bytes[2] === 0xFF && bytes[3] === 0xE0 &&
+        bytes[6] === 0x4A && bytes[7] === 0x46 && bytes[8] === 0x49 && bytes[9] === 0x46) {
+      bytes[13] = 1; bytes[14] = DPI >> 8; bytes[15] = DPI & 255; bytes[16] = DPI >> 8; bytes[17] = DPI & 255;
+    }
+    return bytes;
+  }
+
+  // PNG'ye pHYs (300 DPI) parçası ekle
+  function crc32(buf) {
+    let c, crc = 0xFFFFFFFF;
+    for (let n = 0; n < buf.length; n++) {
+      c = (crc ^ buf[n]) & 0xFF;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      crc = (crc >>> 8) ^ c;
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function setPngDpi(bytes) {
+    const ppm = Math.round(DPI / 0.0254);
+    const chunk = new Uint8Array(21);
+    const dv = new DataView(chunk.buffer);
+    dv.setUint32(0, 9);
+    chunk.set([0x70, 0x48, 0x59, 0x73], 4);           // "pHYs"
+    dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+    dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+    const out = new Uint8Array(bytes.length + 21);
+    out.set(bytes.subarray(0, 33), 0);                // imza + IHDR
+    out.set(chunk, 33);
+    out.set(bytes.subarray(33), 54);
+    return out;
+  }
+
+  // JPEG gömülü, sayfa boyutu gerçek ölçüde olan küçük bir PDF yazıcı
+  function makePdf(jpeg, pxW, pxH) {
+    const ptW = (pxW / DPI * 72).toFixed(2), ptH = (pxH / DPI * 72).toFixed(2);
+    const enc = new TextEncoder();
+    const parts = [], offsets = [];
+    let len = 0;
+    const push = (p) => { const b = typeof p === "string" ? enc.encode(p) : p; parts.push(b); len += b.length; };
+    const content = `q ${ptW} 0 0 ${ptH} 0 0 cm /Im0 Do Q`;
+
+    push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    offsets[1] = len; push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    offsets[2] = len; push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+    offsets[3] = len; push(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+    offsets[4] = len; push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    push(jpeg); push("\nendstream\nendobj\n");
+    offsets[5] = len; push(`5 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+    const xref = len;
+    let x = "xref\n0 6\n0000000000 65535 f \n";
+    for (let i = 1; i <= 5; i++) x += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+    push(x + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: "application/pdf" });
+  }
+
+  $("dlPdf").addEventListener("click", async () => {
+    if (!sheet) return;
+    const jpg = new Uint8Array(await (await toBlob(sheet, "image/jpeg", 0.95)).arrayBuffer());
+    save(makePdf(jpg, sheet.width, sheet.height), fileBase() + ".pdf");
+  });
+  $("dlJpg").addEventListener("click", async () => {
+    if (!sheet) return;
+    const b = setJpegDpi(new Uint8Array(await (await toBlob(sheet, "image/jpeg", 0.95)).arrayBuffer()));
+    save(new Blob([b], { type: "image/jpeg" }), fileBase() + ".jpg");
+  });
+  $("dlPng").addEventListener("click", async () => {
+    if (!sheet) return;
+    const b = setPngDpi(new Uint8Array(await (await toBlob(sheet, "image/png")).arrayBuffer()));
+    save(new Blob([b], { type: "image/png" }), fileBase() + ".png");
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
